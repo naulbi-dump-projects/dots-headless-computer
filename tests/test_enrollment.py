@@ -130,6 +130,38 @@ class EnrollmentTests(unittest.TestCase):
         self.assertRegex(name, r"^[A-Za-z0-9_-]+-[0-9a-f]{8}$")
         self.assertEqual(enroll.load_record(self.state)["label"], name)
 
+    def test_explicit_alias_is_used_only_on_initial_registration(self):
+        config = {"home": str(self.home), "binary": "fake", "runtime": str(self.home / "runtime")}
+        with (
+            patch.object(enroll, "CONFIG", self.home / "config.json"),
+            patch.object(enroll, "computer_name", side_effect=AssertionError("No auto-generated name")),
+            patch.object(enroll.subprocess, "run", return_value=Mock(returncode=0)),
+            patch.object(connector, "API", return_value=self.api),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            enroll.login(config, display_name="example-server")
+            self.assertEqual(self.api.request.call_args.args[2]["displayName"], "example-server")
+            connector.record_once(self.home / ".codex/auth.json", "simulated")
+            self.api.reset_mock()
+            enroll.login(config, display_name="example-server")
+            with self.assertRaisesRegex(RuntimeError, "different name"):
+                enroll.login(config, display_name="another-label")
+            self.api.request.assert_not_called()
+            self.assertEqual(enroll.load_record(self.state)["label"], "example-server")
+
+    def test_invalid_alias_fails_before_login_or_registration(self):
+        config = {"home": str(self.home), "binary": "fake", "runtime": str(self.home / "runtime")}
+        with (
+            patch.object(enroll, "CONFIG", self.home / "config.json"),
+            patch.object(enroll.subprocess, "run") as process,
+            patch.object(connector, "API") as api,
+        ):
+            for alias in ("", " trailing ", "\n", "x" * 101):
+                with self.subTest(alias=alias), self.assertRaises(RuntimeError):
+                    enroll.login(config, display_name=alias)
+            process.assert_not_called()
+            api.assert_not_called()
+
     def replace_login(self, owner, confirm):
         registration = self.run_enroll()
         self.api.reset_mock()

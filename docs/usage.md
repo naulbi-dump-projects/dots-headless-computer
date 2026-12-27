@@ -62,6 +62,18 @@ To use a cached release on Linux, pass `--archive /absolute/path/to/package.tar.
 
 **Already connected?** Updating the checkout on your laptop does not update the server. Keep the checkout you deployed. If a newer one reports a mismatch, use your original checkout or run `sudo /opt/dots-headless-computer/setup.sh status` on the server. For a computer installed from the previous public pin, see [the 0.178.0 instructions](https://github.com/dan-dr/dots-headless-computer/tree/f75e652efd55f1cc9f3f1c3a51c8326b0f892d25). Do not register a replacement to resolve a version mismatch.
 
+### Optional computer display name
+
+For initial setup only, the owner can explicitly choose a public-facing alias in the private terminal:
+
+```sh
+sudo ./setup.sh setup --display-name "example-server"
+```
+
+Without the option, the existing distribution-plus-random-suffix name is retained.
+Use an alias that does not reveal the actual hostname, username, or other private information.
+An existing computer keeps its saved identity and name; this option is not a rename or a replacement mechanism.
+
 ## Ubuntu 24.04
 
 On a clean Ubuntu 24.04 VM, AppArmor can stop the Codex sandbox from creating its loopback interface. [OpenAI recommends the distro's Bubblewrap profile](https://learn.chatgpt.com/docs/sandboxing). If the restricted test fails, the wizard offers a separate `UBUNTU` confirmation before sign-in. You can also run just this step after preparation.

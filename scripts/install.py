@@ -288,9 +288,13 @@ def create_layout():
     verify_layout()
 
 
-def as_login(step, *, capture=False):
+def as_login(step, *, capture=False, display_name=None):
+    command = PYTHON + [str(BASE / "enroll.py"), step]
+    if display_name is not None:
+        require(step == "login", "The display name is only for initial setup")
+        command += ["--display-name=" + connector.label(display_name)]
     result = subprocess.run(
-        PYTHON + [str(BASE / "enroll.py"), step],
+        command,
         **run_as(AUTH),
         stdout=subprocess.PIPE if capture else None,
         stdin=subprocess.DEVNULL if capture else None,
@@ -520,7 +524,7 @@ def wait_for_owner(after, timeout=1200):
     raise RuntimeError("Private setup still unconfirmed. Use setup.sh report after approval.")
 
 
-def wizard(archive, *, private_link=False):
+def wizard(archive, *, private_link=False, display_name=None):
     require(
         sys.stdin.isatty() and sys.stdout.isatty() and sys.stderr.isatty(),
         "Use a private terminal. An agent can run sudo ./setup.sh prepare first.",
@@ -528,21 +532,27 @@ def wizard(archive, *, private_link=False):
     started = time.monotonic_ns()
     handoff_state(started, "running")
     try:
-        setup_owner(archive, private_link=private_link)
+        setup_owner(archive, private_link=private_link, display_name=display_name)
     except BaseException:
         handoff_state(started, "stopped")
         raise
     handoff_state(started, "verified")
 
 
-def setup_owner(archive, *, private_link):
+def setup_owner(archive, *, private_link, display_name=None):
+    if display_name is not None:
+        connector.label(display_name)
+        require(not CONFIG.exists(), "Use the supported rename control for an existing computer.")
     if not STAMP.exists():
         print("Setup creates two no-login users and installs a pinned Codex under /opt.")
         print("The service uses outbound connections. No inbound port is opened.")
     if not prepare(archive):
         repair_sandbox()
     if not CONFIG.exists():
-        as_login("login")
+        if display_name is None:
+            as_login("login")
+        else:
+            as_login("login", display_name=display_name)
         name = stage_config()
         start()
     else:
@@ -591,8 +601,15 @@ def main():
         ),
     )
     parser.add_argument("--archive", type=Path, help="Cached official Linux package (same SHA-256 checks)")
+    parser.add_argument("--display-name", help="Explicit label for initial private setup")
     parser.add_argument("--after", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    require(
+        args.display_name is None or args.action in ("setup", "setup-link"),
+        "The display name is only for initial private setup",
+    )
+    if args.display_name is not None:
+        connector.label(args.display_name)
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.umask(0o077)
     os.environ.clear()
@@ -645,7 +662,7 @@ def main():
                 repair_sandbox()
             print("No further sandbox changes needed. Run " + SETUP + " privately to finish.")
         elif args.action in ("setup", "setup-link"):
-            wizard(args.archive, private_link=args.action == "setup-link")
+            wizard(args.archive, private_link=args.action == "setup-link", display_name=args.display_name)
         elif args.action in ("status", "report"):
             describe(attachment=args.action == "report")
         elif args.action == "unkernel":

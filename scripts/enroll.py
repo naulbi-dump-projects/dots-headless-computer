@@ -96,13 +96,19 @@ def computer_name():
     return distro + "-" + secrets.token_hex(4)
 
 
-def login(config):
+def login(config, *, display_name=None):
     state = connector.state_directory(config["home"])
     saved = load_record(state)
     require(saved or not CONFIG.exists(), "Existing installation lacks its registration. Stop and inspect.")
     auth = Path(config["home"]) / ".codex/auth.json"
     require(not auth.is_symlink() and not auth.parent.is_symlink(), "Unsafe login path")
-    display = saved.get("label") if saved else computer_name()
+    if display_name is not None:
+        display_name = connector.label(display_name)
+        require(
+            not saved or saved.get("label") == display_name,
+            "The saved computer has a different name. Use the supported rename control.",
+        )
+    display = saved.get("label") if saved else (display_name if display_name is not None else computer_name())
     if not saved:
         print(f'Computer name: "{display}". Setup registers it and starts the service now and on boot.')
         print("You choose whether to give your dot access after sign-in. Ctrl-C cancels setup.")
@@ -212,7 +218,9 @@ def main():
             "relogin",
         ),
     )
+    parser.add_argument("--display-name", help="Explicit label for a new computer; never reads the hostname")
     args = parser.parse_args()
+    require(args.display_name is None or args.step == "login", "The display name is only for initial setup")
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.umask(0o077)
     require(
@@ -234,7 +242,10 @@ def main():
     digest = release.PACKAGES[release.machine()].members["bin/codex"][1]
     require(connector.checksum(BINARY) == digest, "Codex checksum mismatch")
     if args.step == "login":
-        login({"home": str(home(AUTH)), "binary": str(BINARY), "runtime": str(state / "cli")})
+        login(
+            {"home": str(home(AUTH)), "binary": str(BINARY), "runtime": str(state / "cli")},
+            display_name=args.display_name,
+        )
         return
     config = connector.load_config(CONFIG)
     runtime = Path(config["runtime"]) / "supervisor-status.json"

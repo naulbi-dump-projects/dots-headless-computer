@@ -352,7 +352,7 @@ class Setup(unittest.TestCase):
         cursors = [item.args[2]["afterSeq"] for item in calls.call_args_list[1:]]
         self.assertEqual(cursors, [None, 0, 1])
 
-    def wizard(self, answers, existing=False, active=True):
+    def wizard(self, answers, existing=False, active=True, display_name=None):
         if existing:
             install.STAMP.touch()
             install.CONFIG.parent.mkdir()
@@ -366,7 +366,19 @@ class Setup(unittest.TestCase):
         calls.stage_config.return_value = "my-server"
         calls.systemctl.return_value = active
         self.events = calls
-        install.wizard(None)
+        install.wizard(None, display_name=display_name)
+
+    def test_explicit_name_is_forwarded_to_private_initial_setup(self):
+        self.wizard([], display_name="example-server")
+        self.events.as_login.assert_any_call("login", display_name="example-server")
+        self.events.as_login.assert_any_call("connect")
+
+    def test_explicit_name_does_not_replace_an_existing_registration(self):
+        with self.assertRaisesRegex(RuntimeError, "existing computer"):
+            self.wizard([], existing=True, display_name="example-server")
+        self.events.prepare.assert_not_called()
+        self.events.as_login.assert_not_called()
+        self.events.start.assert_not_called()
 
     def test_no_reactivation_for_disabled_installation(self):
         with self.assertRaisesRegex(RuntimeError, "stopped or disabled"):
