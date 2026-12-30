@@ -166,3 +166,17 @@ func TestUnitParsing(t *testing.T) {
 		}
 	}
 }
+
+func TestHelpDoesNotAccessState(t *testing.T) {
+	for _, arg := range []string{"help", "--help", "-h"} {
+		_, units, _ := newFakes()
+		var out bytes.Buffer
+		err := command([]string{arg}, 1000, func(bool) (controlState, error) {
+			t.Fatal("help opened private state")
+			return nil, nil
+		}, units, &out)
+		if err != nil || len(*units.events) != 0 || !strings.Contains(out.String(), "Usage: dots-local-ctl") {
+			t.Fatal("help is missing or not read-only")
+		}
+	}
+}

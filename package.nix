@@ -3,7 +3,7 @@
 pkgs.buildGoModule {
   pname = "dots-headless-computer";
   version = "0.1.0";
-  src = ./.;
+  src = pkgs.lib.cleanSource ./.;
   vendorHash = null;
   subPackages = [
     "cmd/dots-unit-guard"

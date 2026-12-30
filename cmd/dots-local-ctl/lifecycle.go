@@ -34,6 +34,11 @@ func command(args []string, uid int, open openControl, units serviceManager, out
 		return errors.New("expected status, stop, start, pair or relogin")
 	}
 	switch args[0] {
+	case "help", "--help", "-h":
+		fmt.Fprintln(out, "Usage: dots-local-ctl <status|stop|start|pair|relogin>")
+		fmt.Fprintln(out, "status and stop require administrator privileges.")
+		fmt.Fprintln(out, "Remote activation is unavailable until a supported transport and grant are verified.")
+		return nil
 	case "start", "pair", "relogin", "serve", "pairing":
 		// In the absence of a supported Dot-specific grant and revocation
 		// interface, this utility cannot authorize any executor. A marker,
