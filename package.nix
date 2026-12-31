@@ -9,6 +9,7 @@ pkgs.buildGoModule {
     "cmd/dots-unit-guard"
     "cmd/dots-local-smoke"
     "cmd/dots-local-ctl"
+    "cmd/dots-native-forward"
   ];
   env.CGO_ENABLED = 0;
   ldflags = [
@@ -23,5 +24,6 @@ pkgs.buildGoModule {
     test -x "$out/bin/dots-unit-guard"
     test -x "$out/bin/dots-local-smoke"
     test -x "$out/bin/dots-local-ctl"
+    test -x "$out/bin/dots-native-forward"
   '';
 }

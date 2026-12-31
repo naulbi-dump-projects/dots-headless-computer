@@ -9,7 +9,7 @@ import (
 // These are the only units this controller can inspect or disarm.
 const (
 	mainUnit = "dots-headless.service"
-	pairUnit = "dots-pair.service"
+	pairUnit = "dots-worker.service"
 )
 
 type unitState struct {
@@ -37,13 +37,13 @@ func command(args []string, uid int, open openControl, units serviceManager, out
 	case "help", "--help", "-h":
 		fmt.Fprintln(out, "Usage: dots-local-ctl <status|stop|start|pair|relogin>")
 		fmt.Fprintln(out, "status and stop require administrator privileges.")
-		fmt.Fprintln(out, "Remote activation is unavailable until a supported transport and grant are verified.")
+		fmt.Fprintln(out, "Use the administrator-approved NixOS service to start the existing registration.")
 		return nil
 	case "start", "pair", "relogin", "serve", "pairing":
 		// In the absence of a supported Dot-specific grant and revocation
 		// interface, this utility cannot authorize any executor. A marker,
 		// a Codex account and a registered environment are not such a grant.
-		return errors.New("Dot transport and independently verified grant unavailable; remains disabled")
+		return errors.New("Direct enrollment or grant unavailable; use the approved NixOS service for local start")
 	case "status", "stop":
 		if uid != 0 {
 			return errors.New("administrator required")
